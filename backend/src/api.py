@@ -20,10 +20,14 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# CORS middleware for React frontend
+origins = [
+    "http://localhost:5173",              # local dev
+    "https://soap-evaluation.vercel.app", # your Vercel frontend
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],  # Vite default, CRA default
+    allow_origins=origins, # Vite default, CRA default
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

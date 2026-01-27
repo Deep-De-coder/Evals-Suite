@@ -55,6 +55,7 @@ We use the Hugging Face dataset **`omi-health/medical-dialogue-to-soap-summary`*
    - SOAP structure detection (presence of S:, O:, A:, P: sections)
    - Coverage detection (sentence-level matching between reference and generated notes)
    - Hallucination rate detection (sentences in generated note not found in source)
+   - **Negation/Uncertainty-aware metrics**: Enhanced deterministic metrics that handle negated statements (e.g., "denies fever", "no chest pain") and uncertain statements (e.g., "possible pneumonia", "rule out PE") correctly, reducing false positives in hallucination and coverage detection
    - Always computed, regardless of LLM usage
 
 2. **LLM-as-a-Judge Layer** - Nuanced clinical evaluation:

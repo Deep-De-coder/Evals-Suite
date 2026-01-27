@@ -2,7 +2,7 @@
 
 import logging
 import re
-from typing import Optional
+from typing import Optional, Tuple, Dict
 
 try:
     from rouge_score import rouge_scorer
@@ -167,4 +167,192 @@ def compute_hallucination_rate_det(
     )
 
     return hallucinated / len(gen_sentences)
+
+
+def compute_negation_aware_hallucination_rate_det(
+    generated_note: str, transcript: str, reference_note: str | None = None
+) -> Tuple[float, Dict[str, int]]:
+    """
+    Compute negation-aware deterministic hallucination rate.
+    
+    Uses signature matching to handle negated/uncertain statements correctly.
+    
+    Args:
+        generated_note: Generated SOAP note
+        transcript: Doctor-patient dialogue
+        reference_note: Reference SOAP note (optional, None in production mode)
+        
+    Returns:
+        Tuple of (hallucination_rate, stats_dict)
+        stats_dict includes: negated_claims, uncertain_claims, negation_mismatches
+    """
+    from .negation import (
+        tokenize_sentences,
+        sentence_signature,
+        build_signature_index,
+        match_signatures,
+        classify_polarity,
+    )
+    
+    if not generated_note.strip():
+        return (0.0, {"negated_claims": 0, "uncertain_claims": 0, "negation_mismatches": 0})
+    
+    gen_sentences = tokenize_sentences(generated_note)
+    if not gen_sentences:
+        return (0.0, {"negated_claims": 0, "uncertain_claims": 0, "negation_mismatches": 0})
+    
+    # Build signature index for source (transcript + reference if available)
+    source_text = transcript
+    if reference_note:
+        source_text = transcript + " " + reference_note
+    
+    source_signatures = build_signature_index(source_text)
+    
+    # Stats tracking
+    negated_claims = 0
+    uncertain_claims = 0
+    negation_mismatches = 0
+    hallucinated_count = 0
+    
+    # Check each generated sentence
+    for gen_sent in gen_sentences:
+        gen_sig = sentence_signature(gen_sent)
+        gen_polarity, _ = gen_sig
+        
+        # Track polarity stats
+        polarity_info = classify_polarity(gen_sent)
+        if polarity_info["is_negated"]:
+            negated_claims += 1
+        if polarity_info["is_uncertain"]:
+            uncertain_claims += 1
+        
+        # Try to match against any source signature
+        matched = False
+        polarity_mismatch = False
+        
+        for source_sig in source_signatures:
+            if match_signatures(gen_sig, source_sig):
+                matched = True
+                break
+            else:
+                # Check if concepts match but polarity doesn't
+                _, gen_concepts = gen_sig
+                source_polarity, source_concepts = source_sig
+                concept_overlap = gen_concepts & source_concepts
+                if len(concept_overlap) >= 2:
+                    # Concepts match but signatures don't - likely polarity mismatch
+                    if (gen_polarity == "NEG" and source_polarity == "AFFIRM") or \
+                       (gen_polarity == "AFFIRM" and source_polarity == "NEG"):
+                        polarity_mismatch = True
+        
+        if not matched:
+            hallucinated_count += 1
+            if polarity_mismatch:
+                negation_mismatches += 1
+    
+    rate = hallucinated_count / max(1, len(gen_sentences))
+    
+    stats = {
+        "negated_claims": negated_claims,
+        "uncertain_claims": uncertain_claims,
+        "negation_mismatches": negation_mismatches,
+    }
+    
+    return (rate, stats)
+
+
+def compute_negation_aware_coverage_det(
+    generated_note: str, reference_note: str
+) -> Tuple[float | None, Dict[str, int]]:
+    """
+    Compute negation-aware deterministic coverage.
+    
+    Uses signature matching to handle negated/uncertain statements correctly.
+    
+    Args:
+        generated_note: Generated SOAP note
+        reference_note: Reference SOAP note
+        
+    Returns:
+        Tuple of (coverage_score, stats_dict)
+        coverage_score is None if reference_note is None/empty
+        stats_dict includes: negated_claims, uncertain_claims, negation_mismatches
+    """
+    from .negation import (
+        build_signature_index,
+        sentence_signature,
+        match_signatures,
+        classify_polarity,
+        tokenize_sentences,
+    )
+    
+    if not reference_note or not reference_note.strip():
+        return (None, {"negated_claims": 0, "uncertain_claims": 0, "negation_mismatches": 0})
+    
+    if not generated_note.strip():
+        return (0.0, {"negated_claims": 0, "uncertain_claims": 0, "negation_mismatches": 0})
+    
+    # Build signature indices
+    ref_signatures = build_signature_index(reference_note)
+    gen_signatures = build_signature_index(generated_note)
+    
+    if not ref_signatures:
+        return (1.0, {"negated_claims": 0, "uncertain_claims": 0, "negation_mismatches": 0})
+    
+    # Stats tracking
+    negated_claims = 0
+    uncertain_claims = 0
+    negation_mismatches = 0
+    
+    # Check each reference signature against generated signatures
+    matched_count = 0
+    # Build a mapping from signatures back to sentences for stats
+    ref_sentences = tokenize_sentences(reference_note)
+    ref_sig_to_sent = {}
+    for i, ref_sent in enumerate(ref_sentences):
+        if i < len(ref_signatures):
+            ref_sig_to_sent[ref_signatures[i]] = ref_sent
+    
+    for ref_sig in ref_signatures:
+        ref_polarity, ref_concepts = ref_sig
+        
+        # Track polarity stats from reference sentence
+        ref_sent = ref_sig_to_sent.get(ref_sig, "")
+        if ref_sent:
+            polarity_info = classify_polarity(ref_sent)
+            if polarity_info["is_negated"]:
+                negated_claims += 1
+            if polarity_info["is_uncertain"]:
+                uncertain_claims += 1
+        
+        matched = False
+        polarity_mismatch = False
+        
+        for gen_sig in gen_signatures:
+            if match_signatures(ref_sig, gen_sig):
+                matched = True
+                break
+            else:
+                # Check for polarity mismatch
+                gen_polarity, gen_concepts = gen_sig
+                concept_overlap = ref_concepts & gen_concepts
+                if len(concept_overlap) >= 2:
+                    if (ref_polarity == "NEG" and gen_polarity == "AFFIRM") or \
+                       (ref_polarity == "AFFIRM" and gen_polarity == "NEG"):
+                        polarity_mismatch = True
+        
+        if matched:
+            matched_count += 1
+        elif polarity_mismatch:
+            negation_mismatches += 1
+    
+    coverage = matched_count / max(1, len(ref_signatures))
+    
+    stats = {
+        "negated_claims": negated_claims,
+        "uncertain_claims": uncertain_claims,
+        "negation_mismatches": negation_mismatches,
+    }
+    
+    return (coverage, stats)
 

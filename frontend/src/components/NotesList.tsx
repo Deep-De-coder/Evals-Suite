@@ -18,6 +18,7 @@ export const NotesList: React.FC<NotesListProps> = ({ onNoteSelect }) => {
   const [hallucinationOnly, setHallucinationOnly] = useState(false);
   const [missingCriticalOnly, setMissingCriticalOnly] = useState(false);
   const [majorIssuesOnly, setMajorIssuesOnly] = useState(false);
+  const [negationMismatchOnly, setNegationMismatchOnly] = useState(false);
 
   const loadNotes = async () => {
     try {
@@ -28,6 +29,7 @@ export const NotesList: React.FC<NotesListProps> = ({ onNoteSelect }) => {
         hallucination_only: hallucinationOnly,
         missing_critical_only: missingCriticalOnly,
         major_issues_only: majorIssuesOnly,
+        negation_mismatch_only: negationMismatchOnly,
       });
       setNotes(data);
       setError(null);
@@ -40,7 +42,7 @@ export const NotesList: React.FC<NotesListProps> = ({ onNoteSelect }) => {
 
   useEffect(() => {
     loadNotes();
-  }, [minQuality, hallucinationOnly, missingCriticalOnly, majorIssuesOnly]);
+  }, [minQuality, hallucinationOnly, missingCriticalOnly, majorIssuesOnly, negationMismatchOnly]);
 
   return (
     <div>
@@ -108,6 +110,15 @@ export const NotesList: React.FC<NotesListProps> = ({ onNoteSelect }) => {
                 className="w-4 h-4 rounded border-[var(--color-border-subtle)] text-[var(--color-primary)] focus:ring-[var(--color-primary)] focus:ring-2"
               />
               <span className="ml-3 text-base text-[var(--color-text-primary)]">Only notes with major/critical issues</span>
+            </label>
+            <label className="flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={negationMismatchOnly}
+                onChange={(e) => setNegationMismatchOnly(e.target.checked)}
+                className="w-4 h-4 rounded border-[var(--color-border-subtle)] text-[var(--color-primary)] focus:ring-[var(--color-primary)] focus:ring-2"
+              />
+              <span className="ml-3 text-base text-[var(--color-text-primary)]">Only notes with negation mismatches</span>
             </label>
           </div>
         </div>

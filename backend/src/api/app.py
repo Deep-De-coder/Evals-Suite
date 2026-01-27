@@ -126,6 +126,7 @@ def get_notes(
     hallucination_only: bool = False,
     missing_critical_only: bool = False,
     major_issues_only: bool = False,
+    negation_mismatch_only: bool = False,
 ) -> List[NoteListItem]:
     """
     Get list of notes with optional filtering.
@@ -136,6 +137,7 @@ def get_notes(
     - hallucination_only: Only return notes with hallucinations
     - missing_critical_only: Only return notes with missing critical findings
     - major_issues_only: Only return notes with major/critical issues
+    - negation_mismatch_only: Only return notes with negation mismatches
     """
     all_notes = load_all_notes()
     
@@ -162,6 +164,12 @@ def get_notes(
     
     if major_issues_only:
         filtered = [n for n in filtered if has_major_or_critical_issue(n)]
+    
+    if negation_mismatch_only:
+        filtered = [
+            n for n in filtered
+            if n.get("scores", {}).get("negation_mismatches", 0) > 0
+        ]
     
     # Convert to response model
     result = []

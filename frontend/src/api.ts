@@ -63,6 +63,7 @@ export async function fetchNotes(params?: {
   hallucination_only?: boolean;
   missing_critical_only?: boolean;
   major_issues_only?: boolean;
+  negation_mismatch_only?: boolean;
 }): Promise<NoteListItem[]> {
   const searchParams = new URLSearchParams();
   if (params?.min_quality !== undefined) {
@@ -79,6 +80,9 @@ export async function fetchNotes(params?: {
   }
   if (params?.major_issues_only) {
     searchParams.append('major_issues_only', 'true');
+  }
+  if (params?.negation_mismatch_only) {
+    searchParams.append('negation_mismatch_only', 'true');
   }
 
   const url = `${API_BASE_URL}/api/notes${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;

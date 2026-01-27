@@ -18,6 +18,8 @@ from .deterministic import (
     has_soap_structure,
     compute_coverage_det,
     compute_hallucination_rate_det,
+    compute_negation_aware_hallucination_rate_det,
+    compute_negation_aware_coverage_det,
     compute_rouge_l,
     compute_bleu,
 )
@@ -74,6 +76,27 @@ def evaluate_example(
     scores["note_length"] = float(note_length)
     scores["is_very_short"] = 1.0 if is_very_short else 0.0
     scores["is_too_short_relative"] = 1.0 if is_too_short_relative else 0.0
+
+    # ===== NEGATION-AWARE DETERMINISTIC METRICS =====
+    # Compute negation-aware hallucination rate
+    neg_aware_halluc_rate, neg_halluc_stats = compute_negation_aware_hallucination_rate_det(
+        example.generated_note, example.transcript, example.reference_note
+    )
+    scores["negation_aware_hallucination_rate_det"] = neg_aware_halluc_rate
+    scores["negation_aware_faithfulness_det"] = 1.0 - neg_aware_halluc_rate
+    scores["negated_claims"] = float(neg_halluc_stats["negated_claims"])
+    scores["uncertain_claims"] = float(neg_halluc_stats["uncertain_claims"])
+    scores["negation_mismatches"] = float(neg_halluc_stats["negation_mismatches"])
+    
+    # Compute negation-aware coverage (only if reference available)
+    if example.reference_note is not None and example.reference_note.strip():
+        neg_aware_coverage, neg_coverage_stats = compute_negation_aware_coverage_det(
+            example.generated_note, example.reference_note
+        )
+        if neg_aware_coverage is not None:
+            scores["negation_aware_coverage_det"] = neg_aware_coverage
+    else:
+        scores["negation_aware_coverage_det"] = None
 
     # ===== REFERENCE-BASED TEXT SIMILARITY METRICS =====
     # Only compute when reference_note is available
@@ -232,6 +255,22 @@ def aggregate_metrics(results: List[EvalResult], production_mode: bool = False) 
     structure_scores = [r.scores.get("structure", 0.0) for r in results]
     is_very_short_scores = [r.scores.get("is_very_short", 0.0) for r in results]
     is_too_short_relative_scores = [r.scores.get("is_too_short_relative", 0.0) for r in results]
+    
+    # Negation-aware metrics
+    negation_aware_hallucination_rate_det_scores = [
+        r.scores.get("negation_aware_hallucination_rate_det", 0.0) for r in results
+    ]
+    negation_aware_faithfulness_det_scores = [
+        r.scores.get("negation_aware_faithfulness_det", 0.0) for r in results
+    ]
+    negation_aware_coverage_det_scores = [
+        r.scores.get("negation_aware_coverage_det") 
+        for r in results 
+        if r.scores.get("negation_aware_coverage_det") is not None
+    ]
+    negated_claims_scores = [r.scores.get("negated_claims", 0.0) for r in results]
+    uncertain_claims_scores = [r.scores.get("uncertain_claims", 0.0) for r in results]
+    negation_mismatches_scores = [r.scores.get("negation_mismatches", 0.0) for r in results]
 
     # Reference-based text similarity metrics (only available when reference_note exists)
     rouge_l_f_scores = [
@@ -283,11 +322,24 @@ def aggregate_metrics(results: List[EvalResult], production_mode: bool = False) 
             "is_very_short_rate": mean_std(is_very_short_scores),
             "is_too_short_relative_rate": mean_std(is_too_short_relative_scores),
         },
+        "negation_aware_metrics": {
+            "negation_aware_hallucination_rate_det": mean_std(negation_aware_hallucination_rate_det_scores),
+            "negation_aware_faithfulness_det": mean_std(negation_aware_faithfulness_det_scores),
+            "mean_negated_claims_per_note": mean_std(negated_claims_scores),
+            "mean_uncertain_claims_per_note": mean_std(uncertain_claims_scores),
+            "mean_negation_mismatches_per_note": mean_std(negation_mismatches_scores),
+        },
     }
     
     # Only include coverage_det if we have scores (not in production mode)
     if coverage_det_scores:
         aggregated["deterministic_metrics"]["coverage_det"] = mean_std(coverage_det_scores)
+    
+    # Only include negation_aware_coverage_det if we have scores (not in production mode)
+    if negation_aware_coverage_det_scores:
+        aggregated["negation_aware_metrics"]["negation_aware_coverage_det"] = mean_std(negation_aware_coverage_det_scores)
+    else:
+        aggregated["negation_aware_metrics"]["negation_aware_coverage_det"] = None
     
     # Include reference-based metrics if available (not in production mode)
     if rouge_l_f_scores:

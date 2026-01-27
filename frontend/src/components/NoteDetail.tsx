@@ -190,6 +190,84 @@ export const NoteDetail: React.FC<NoteDetailProps> = ({ exampleId, onClose }) =>
               </div>
             </Card>
           )}
+
+          {/* Negation/Uncertainty Metrics */}
+          <Card hover>
+            <CardHeader 
+              title="Negation/Uncertainty Awareness" 
+              subtitle="Deterministic metrics with negation and uncertainty handling" 
+            />
+            <div className="space-y-4">
+              {note.scores.negation_aware_hallucination_rate_det !== undefined && (
+                <div className="p-3 bg-[var(--color-surface-alt)] rounded-lg">
+                  <p className="text-xs font-semibold text-[var(--color-text-secondary)] mb-1">
+                    Negation-Aware Hallucination Rate
+                  </p>
+                  <p className="text-lg font-bold text-[var(--color-text-primary)]">
+                    {typeof note.scores.negation_aware_hallucination_rate_det === 'number' 
+                      ? note.scores.negation_aware_hallucination_rate_det.toFixed(3)
+                      : 'N/A'}
+                  </p>
+                </div>
+              )}
+              {note.scores.negation_aware_faithfulness_det !== undefined && (
+                <div className="p-3 bg-[var(--color-surface-alt)] rounded-lg">
+                  <p className="text-xs font-semibold text-[var(--color-text-secondary)] mb-1">
+                    Negation-Aware Faithfulness
+                  </p>
+                  <p className="text-lg font-bold text-[var(--color-text-primary)]">
+                    {typeof note.scores.negation_aware_faithfulness_det === 'number' 
+                      ? note.scores.negation_aware_faithfulness_det.toFixed(3)
+                      : 'N/A'}
+                  </p>
+                </div>
+              )}
+              {note.scores.negation_aware_coverage_det !== undefined && note.scores.negation_aware_coverage_det !== null && (
+                <div className="p-3 bg-[var(--color-surface-alt)] rounded-lg">
+                  <p className="text-xs font-semibold text-[var(--color-text-secondary)] mb-1">
+                    Negation-Aware Coverage
+                  </p>
+                  <p className="text-lg font-bold text-[var(--color-text-primary)]">
+                    {typeof note.scores.negation_aware_coverage_det === 'number' 
+                      ? note.scores.negation_aware_coverage_det.toFixed(3)
+                      : 'N/A'}
+                  </p>
+                </div>
+              )}
+              <div className="grid grid-cols-3 gap-3 pt-2 border-t border-[var(--color-border-subtle)]">
+                <div className="text-center">
+                  <p className="text-xs font-semibold text-[var(--color-text-secondary)] mb-1">
+                    Negated Claims
+                  </p>
+                  <p className="text-lg font-bold text-[var(--color-text-primary)]">
+                    {typeof note.scores.negated_claims === 'number' 
+                      ? Math.round(note.scores.negated_claims)
+                      : '0'}
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-xs font-semibold text-[var(--color-text-secondary)] mb-1">
+                    Uncertain Claims
+                  </p>
+                  <p className="text-lg font-bold text-[var(--color-text-primary)]">
+                    {typeof note.scores.uncertain_claims === 'number' 
+                      ? Math.round(note.scores.uncertain_claims)
+                      : '0'}
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-xs font-semibold text-[var(--color-text-secondary)] mb-1">
+                    Negation Mismatches
+                  </p>
+                  <p className="text-lg font-bold text-[var(--color-text-primary)]">
+                    {typeof note.scores.negation_mismatches === 'number' 
+                      ? Math.round(note.scores.negation_mismatches)
+                      : '0'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </Card>
         </div>
 
         {/* Right Column: Text Content */}
